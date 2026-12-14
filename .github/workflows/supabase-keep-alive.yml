@@ -1,11 +1,17 @@
-# Backup keep-alive if Vercel Cron misses a day.
-# Read-only SELECT against Supabase — does not insert/update/delete data.
+# Keep-alive do Supabase Free: evita pausa após ~7 dias sem uso.
+# Só faz SELECT (leitura). Não grava nem apaga dados.
+#
+# Importante: se o repositório ficar muito tempo sem commits, o GitHub
+# desativa workflows agendados (disabled_inactivity). Qualquer push
+# em main + "gh workflow enable" reativa. A garantia definitiva é o
+# plano Pro do Supabase (não pausa).
 name: Supabase keep-alive
 
 on:
   schedule:
-    # Daily at 12:00 UTC (~09:00 Brasília)
-    - cron: "0 12 * * *"
+    # Duas vezes ao dia (UTC) — GitHub pode atrasar, por isso o backup.
+    - cron: "0 11 * * *"
+    - cron: "0 23 * * *"
   workflow_dispatch:
 
 jobs:
@@ -25,6 +31,7 @@ jobs:
           fi
           # GET only — no Prefer: return=representation writes
           code=$(curl -sS -o /tmp/keep-alive-body.txt -w "%{http_code}" \
+            --connect-timeout 20 --max-time 60 \
             "${SUPABASE_URL}/rest/v1/profiles?select=id&limit=1" \
             -H "apikey: ${SUPABASE_ANON_KEY}" \
             -H "Authorization: Bearer ${SUPABASE_ANON_KEY}" \
